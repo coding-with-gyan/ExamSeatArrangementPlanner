@@ -149,6 +149,10 @@ const App = {
   currentPage: 'dashboard',
 
   navigate(page) {
+    if (page !== 'seating' && ThreeManager.roomViewer) {
+      ThreeManager.roomViewer.destroy();
+      ThreeManager.roomViewer = null;
+    }
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
 
@@ -179,6 +183,8 @@ const App = {
     State.load();
     State.normalizeExamStatus();
 
+    // Initialize interactive 3D background floating elements
+    ThreeManager.initBackground();
 
     // Seed demo data if empty
     if (State.students.length === 0 && State.rooms.length === 0) {
@@ -295,13 +301,54 @@ function getCourseVar(courseName) {
 const Dashboard = {
   render() {
     const courses = State.getCourses();
+    const totalSeats = State.rooms.reduce((a,r) => a + r.rows * r.cols, 0);
+    const arrangementsCount = Object.keys(State.arrangements).length;
+
     document.getElementById('stat-num-students').textContent = State.students.length;
     document.getElementById('stat-num-rooms').textContent = State.rooms.length;
-    document.getElementById('stat-capacity').textContent = State.rooms.reduce((a,r) => a + r.rows * r.cols, 0);
+    document.getElementById('stat-capacity').textContent = totalSeats;
     document.getElementById('stat-num-exams').textContent = State.exams.length;
-    document.getElementById('stat-arrangements').textContent = Object.keys(State.arrangements).length;
+    document.getElementById('stat-arrangements').textContent = arrangementsCount;
     document.getElementById('stat-num-courses').textContent = courses.length;
 
+    // Dynamic Progress Fills
+    const maxStudents = 100;
+    const maxRooms = 10;
+    const maxExams = 10;
+    const maxCourses = 10;
+
+    const pctStudents = Math.min(100, Math.max(10, (State.students.length / maxStudents) * 100));
+    const pctRooms = Math.min(100, Math.max(10, (State.rooms.length / maxRooms) * 100));
+    const pctExams = Math.min(100, Math.max(10, (State.exams.length / maxExams) * 100));
+    const pctCourses = Math.min(100, Math.max(10, (courses.length / maxCourses) * 100));
+
+    const pStudents = document.getElementById('progress-students');
+    const pRooms = document.getElementById('progress-rooms');
+    const pExams = document.getElementById('progress-exams');
+    const pCourses = document.getElementById('progress-courses');
+
+    if (pStudents) pStudents.style.width = `${pctStudents}%`;
+    if (pRooms) pRooms.style.width = `${pctRooms}%`;
+    if (pExams) pExams.style.width = `${pctExams}%`;
+    if (pCourses) pCourses.style.width = `${pctCourses}%`;
+
+    // Dynamic Badges
+    const bStudents = document.getElementById('stat-badge-students');
+    const bRooms = document.getElementById('stat-badge-rooms');
+    const bExams = document.getElementById('stat-badge-exams');
+    const bCourses = document.getElementById('stat-badge-courses');
+
+    if (bStudents) bStudents.textContent = 'Active';
+    if (bRooms) bRooms.textContent = `${totalSeats} seats`;
+    if (bExams) bExams.textContent = `${arrangementsCount} arranged`;
+    if (bCourses) bCourses.textContent = `${courses.length} depts`;
+
+    // Seated count on Welcome Hero Banner
+    const totalSeated = Object.values(State.arrangements).reduce((total, arr) => {
+      return total + Object.values(arr.arrangement).flat().filter(s => s.studentId).length;
+    }, 0);
+    const bannerSeated = document.getElementById('banner-seated-count');
+    if (bannerSeated) bannerSeated.textContent = totalSeated;
 
     // Recent exams
     const recEl = document.getElementById('recent-exams-list');

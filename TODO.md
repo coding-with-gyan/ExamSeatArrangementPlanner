@@ -6,7 +6,8 @@
 - [x] Update `js/seating.js` to block `Generate Arrangement` after 3 anonymous generations
 
 
-  - [ ] Add user-facing toast/message when limit is reached
+- [x] Add user-facing toast/message when limit is reached
+
 - [ ] Manual test plan
   - [ ] Guest login and generate seating 3 times (should work)
   - [ ] 4th attempt blocked

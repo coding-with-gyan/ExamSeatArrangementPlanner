@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ExamSeat Planner</title>
+  <title>ExamSeat Planner — Smart Exam Management</title>
   <meta name="description" content="A professional Exam Seating Arrangement Generator for colleges and universities. Automatically allocate students to exam halls with anti-malpractice interleaving." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
   <link rel="stylesheet" href="css/style.css" />
   <!-- SheetJS for Excel parsing -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15,8 +16,14 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js"></script>
+  <!-- Three.js and premium 3D utilities -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
 </head>
 <body class="theme-light">
+  <!-- Interactive 3D Background scene canvas container -->
+  <div id="three-bg-container" class="three-bg-container"></div>
 
   <!-- Login Page -->
   <div class="login-page" id="login-page">
@@ -180,33 +187,44 @@
     </div>
     <ul class="nav-links">
       <li><a href="#" class="nav-item active" data-page="dashboard" id="nav-dashboard">
+        <span class="nav-item-icon">🏠</span>
         <span class="nav-label">Dashboard</span>
       </a></li>
       <li><a href="#" class="nav-item" data-page="students" id="nav-students">
+        <span class="nav-item-icon">👨‍🎓</span>
         <span class="nav-label">Students</span>
       </a></li>
       <li><a href="#" class="nav-item" data-page="rooms" id="nav-rooms">
+        <span class="nav-item-icon">🏛️</span>
         <span class="nav-label">Rooms / Halls</span>
       </a></li>
       <li><a href="#" class="nav-item" data-page="exams" id="nav-exams">
+        <span class="nav-item-icon">📝</span>
         <span class="nav-label">Exams</span>
       </a></li>
       <li><a href="#" class="nav-item" data-page="seating" id="nav-seating">
+        <span class="nav-item-icon">🔀</span>
         <span class="nav-label">Generate Seating</span>
       </a></li>
       <li><a href="#" class="nav-item" data-page="courses" id="nav-courses">
+        <span class="nav-item-icon">🎓</span>
         <span class="nav-label">Courses</span>
       </a></li>
       <li><a href="#" class="nav-item" data-page="reports" id="nav-reports">
+        <span class="nav-item-icon">📊</span>
         <span class="nav-label">Reports</span>
       </a></li>
     </ul>
     <div class="sidebar-footer">
+      <div class="sidebar-theme-toggle">
+        <span class="theme-toggle-label">🌙 Dark Mode</span>
+        <button class="theme-btn" id="theme-toggle" aria-label="Toggle theme"></button>
+      </div>
       <div class="college-info">
         <span class="college-label">Exam Seating System</span>
         <span class="college-sub">Academic Year 2026-27</span>
       </div>
-      <button class="btn btn-danger btn-block" id="btn-logout" style="margin-top: 12px;">🚪 Sign Out</button>
+      <button class="btn-logout" id="btn-logout" style="margin-top: 12px;">🚪 Sign Out</button>
     </div>
   </nav>
 
@@ -228,100 +246,156 @@
           <span class="badge-text">Academic Year 2026–27</span>
         </div>
       </div>
+
+      <!-- Dashboard Hero Banner -->
+      <div class="dashboard-banner">
+        <div class="banner-inner">
+          <div class="banner-text">
+            <h2>Welcome to ExamSeat Pro</h2>
+            <p>Smart, secure, and automated seating arrangement planner. Interleave students across different departments automatically to prevent malpractices.</p>
+            <div class="banner-stat-pills">
+              <div class="banner-pill">
+                <span class="banner-pill-icon">⚡</span>
+                <span class="banner-pill-text"><span class="banner-pill-num" id="banner-seated-count">0</span> Seated</span>
+              </div>
+              <div class="banner-pill">
+                <span class="banner-pill-icon">🛡️</span>
+                <span class="banner-pill-text">Anti-Malpractice Active</span>
+              </div>
+            </div>
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-primary" onclick="App.navigate('seating')">⚡ Plan Seating Now</button>
+          </div>
+        </div>
+      </div>
+
       <div class="stats-grid" id="stats-grid">
         <div class="stat-card" id="stat-students">
-          <div class="stat-icon">👨‍🎓</div>
+          <div class="stat-card-top">
+            <div class="stat-icon-wrap">
+              <span class="stat-icon">👨‍🎓</span>
+            </div>
+            <div class="stat-badge" id="stat-badge-students">Active</div>
+          </div>
           <div class="stat-info">
             <span class="stat-num" id="stat-num-students">0</span>
             <span class="stat-label">Total Students</span>
+            <span class="stat-trend"><span class="stat-trend-up">↑</span> +0 this session</span>
           </div>
-          <div class="stat-trend">+0 this session</div>
+          <div class="stat-progress-bar">
+            <div class="stat-progress-fill" id="progress-students" style="width: 0%"></div>
+          </div>
         </div>
+
         <div class="stat-card" id="stat-rooms-card">
-          <div class="stat-icon">🏛️</div>
+          <div class="stat-card-top">
+            <div class="stat-icon-wrap">
+              <span class="stat-icon">🏛️</span>
+            </div>
+            <div class="stat-badge" id="stat-badge-rooms">0 seats</div>
+          </div>
           <div class="stat-info">
             <span class="stat-num" id="stat-num-rooms">0</span>
             <span class="stat-label">Exam Rooms</span>
+            <span class="stat-trend">Capacity: <span id="stat-capacity">0</span> seats</span>
           </div>
-          <div class="stat-trend">Total capacity: <span id="stat-capacity">0</span></div>
+          <div class="stat-progress-bar">
+            <div class="stat-progress-fill" id="progress-rooms" style="width: 0%"></div>
+          </div>
         </div>
+
         <div class="stat-card" id="stat-exams-card">
-          <div class="stat-icon">📝</div>
+          <div class="stat-card-top">
+            <div class="stat-icon-wrap">
+              <span class="stat-icon">📝</span>
+            </div>
+            <div class="stat-badge" id="stat-badge-exams">0 allocated</div>
+          </div>
           <div class="stat-info">
             <span class="stat-num" id="stat-num-exams">0</span>
             <span class="stat-label">Scheduled Exams</span>
+            <span class="stat-trend">Arrangements: <span id="stat-arrangements">0</span></span>
           </div>
-          <div class="stat-trend">Active arrangements: <span id="stat-arrangements">0</span></div>
+          <div class="stat-progress-bar">
+            <div class="stat-progress-fill" id="progress-exams" style="width: 0%"></div>
+          </div>
         </div>
-        <div class="stat-card stat-highlight" id="stat-courses-card">
-          <div class="stat-icon">🎓</div>
+
+        <div class="stat-card" id="stat-courses-card">
+          <div class="stat-card-top">
+            <div class="stat-icon-wrap">
+              <span class="stat-icon">🎓</span>
+            </div>
+            <div class="stat-badge" id="stat-badge-courses">0 depts</div>
+          </div>
           <div class="stat-info">
             <span class="stat-num" id="stat-num-courses">0</span>
             <span class="stat-label">Courses</span>
+            <span class="stat-trend">Registered departments</span>
           </div>
-          <div class="stat-trend">Registered departments</div>
+          <div class="stat-progress-bar">
+            <div class="stat-progress-fill" id="progress-courses" style="width: 0%"></div>
+          </div>
         </div>
       </div>
 
       <div class="dashboard-grid">
         <div class="dash-card">
-          <h2 class="dash-card-title">Quick Actions</h2>
+          <h2 class="dash-card-title"><span class="title-dot"></span>Quick Actions</h2>
           <div class="quick-actions">
             <button class="quick-btn" onclick="App.navigate('students')">
-              <span>Add Student</span>
+              <span class="quick-btn-icon">👨‍🎓</span>
+              <span class="quick-btn-label">Add Student</span>
             </button>
             <button class="quick-btn" onclick="App.navigate('rooms')">
-              <span>Add Room</span>
+              <span class="quick-btn-icon">🏛️</span>
+              <span class="quick-btn-label">Add Room</span>
             </button>
             <button class="quick-btn" onclick="App.navigate('exams')">
-              <span>Create Exam</span>
+              <span class="quick-btn-icon">📝</span>
+              <span class="quick-btn-label">Create Exam</span>
             </button>
             <button class="quick-btn accent" onclick="App.navigate('seating')">
-              <span>Generate Seating</span>
+              <span class="quick-btn-icon">⚡</span>
+              <span class="quick-btn-label">Generate Seating</span>
             </button>
           </div>
         </div>
 
         <div class="dash-card">
-          <h2 class="dash-card-title">Recent Exams</h2>
+          <h2 class="dash-card-title"><span class="title-dot"></span>Recent Exams</h2>
           <div class="recent-list" id="recent-exams-list">
             <p class="empty-state">No exams scheduled yet.<br>Go to <strong>Exams</strong> to create one.</p>
           </div>
         </div>
 
         <div class="dash-card full-width">
-          <h2 class="dash-card-title">How It Works</h2>
-          <div class="how-it-works">
-            <div class="step">
-              <div class="step-num">1</div>
-              <div class="step-content">
-                <h3>Add Students</h3>
-                <p>Register students with their roll numbers, course, and year.</p>
-              </div>
+          <h2 class="dash-card-title"><span class="title-dot"></span>How It Works</h2>
+          <div class="how-it-works-3d">
+            <div class="step-3d">
+              <div class="step-3d-num">1</div>
+              <div class="step-3d-icon">👨‍🎓</div>
+              <h3>Add Students</h3>
+              <p>Register students with their roll numbers, course, and year.</p>
             </div>
-            <div class="step-arrow">→</div>
-            <div class="step">
-              <div class="step-num">2</div>
-              <div class="step-content">
-                <h3>Set Up Rooms</h3>
-                <p>Define exam halls with their row/column layout and capacity.</p>
-              </div>
+            <div class="step-3d">
+              <div class="step-3d-num">2</div>
+              <div class="step-3d-icon">🏛️</div>
+              <h3>Set Up Rooms</h3>
+              <p>Define exam halls with their row/column layout and capacity.</p>
             </div>
-            <div class="step-arrow">→</div>
-            <div class="step">
-              <div class="step-num">3</div>
-              <div class="step-content">
-                <h3>Create an Exam</h3>
-                <p>Schedule an exam, assign courses, and select rooms.</p>
-              </div>
+            <div class="step-3d">
+              <div class="step-3d-num">3</div>
+              <div class="step-3d-icon">📝</div>
+              <h3>Create an Exam</h3>
+              <p>Schedule an exam, assign courses, and select rooms.</p>
             </div>
-            <div class="step-arrow">→</div>
-            <div class="step">
-              <div class="step-num">4</div>
-              <div class="step-content">
-                <h3>Generate & Print</h3>
-                <p>Auto-generate interleaved seating and export reports.</p>
-              </div>
+            <div class="step-3d">
+              <div class="step-3d-num">4</div>
+              <div class="step-3d-icon">🖨️</div>
+              <h3>Generate & Print</h3>
+              <p>Auto-generate interleaved seating and export reports.</p>
             </div>
           </div>
         </div>
@@ -517,7 +591,62 @@
 
       <div id="seating-output" class="seating-output hidden">
         <div class="seating-summary" id="seating-summary"></div>
-        <div id="seating-rooms-output"></div>
+        
+        <!-- 2D / 3D Toggle Tabs -->
+        <div class="seating-view-tabs">
+          <button class="view-tab active" data-view="2d" id="tab-view-2d">🗺️ 2D Grid Layout</button>
+          <button class="view-tab" data-view="3d" id="tab-view-3d">🧊 3D Visual Hall</button>
+        </div>
+
+        <div id="seating-2d-view" class="seating-view-content">
+          <div id="seating-rooms-output"></div>
+        </div>
+
+        <div id="seating-3d-view" class="seating-view-content hidden">
+          <div class="seating-3d-container-card">
+            <div class="seating-3d-controls-overlay">
+              <div class="control-row">
+                <button class="btn-3d-overlay" id="btn-3d-tour">🎥 Play Auto-Tour</button>
+                <button class="btn-3d-overlay" id="btn-3d-reset">🔄 Reset Camera</button>
+                <div class="room-selector-wrap">
+                  <label for="seating-3d-room-select">View Room:</label>
+                  <select id="seating-3d-room-select" class="filter-select select-sm"></select>
+                </div>
+              </div>
+            </div>
+            
+            <div class="seating-3d-viewport-wrapper">
+              <div id="seating-3d-canvas-container"></div>
+              <!-- Floating Detail Card -->
+              <div id="seating-3d-detail-card" class="seating-3d-detail-card hidden">
+                <button class="detail-close" id="btn-close-3d-detail">✕</button>
+                <div class="detail-header">
+                  <div class="detail-avatar">👨‍🎓</div>
+                  <div>
+                    <h4 id="detail-student-name">-</h4>
+                    <span id="detail-student-roll">-</span>
+                  </div>
+                </div>
+                <div class="detail-body">
+                  <div class="detail-item"><span class="detail-label">Course:</span> <strong id="detail-student-course" class="course-chip">-</strong></div>
+                  <div class="detail-item"><span class="detail-label">Year:</span> <span id="detail-student-year">-</span></div>
+                  <div class="detail-item"><span class="detail-label">Seat:</span> <strong id="detail-student-seat" style="color:var(--primary-light)">-</strong></div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Instructions and Legend -->
+            <div class="seating-3d-footer">
+              <div class="legend-3d-container" id="seating-3d-legend"></div>
+              <div class="instructions-3d">
+                <span>🖱️ <strong>Left Click + Drag</strong> to Rotate</span>
+                <span>🖱️ <strong>Right Click + Drag</strong> to Pan</span>
+                <span>☸️ <strong>Scroll</strong> to Zoom</span>
+                <span>🎯 <strong>Click a Desk</strong> to View Details</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="seating-empty" class="seating-empty">
@@ -825,6 +954,7 @@
   <div class="toast" id="toast"></div>
   </div> <!-- End of main-app -->
 
+  <script src="js/three-handler.js"></script>
   <script src="js/app.js"></script>
   <script src="js/auth.js"></script>
 

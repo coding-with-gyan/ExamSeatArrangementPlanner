@@ -39,6 +39,7 @@ const Seating = {
   // CORE ALGORITHM
   // ============================================================
   generateArrangement(examId, mode) {
+
     const exam = State.getExam(examId);
     if (!exam) return null;
 
@@ -129,6 +130,10 @@ const Seating = {
 
     document.getElementById('seating-empty').classList.add('hidden');
     document.getElementById('seating-output').classList.remove('hidden');
+
+    // Update 3D/tilt preview (lightweight, no WebGL)
+    this.render3DTiltPreview(examId);
+
 
     // Summary
     const totalSeats = exam.rooms.reduce((a, rid) => {
@@ -241,6 +246,159 @@ const Seating = {
       </div>`;
       output.appendChild(warningEl);
     }
+
+    // Populate the 3D Room Select dropdown
+    const roomSelect = document.getElementById('seating-3d-room-select');
+    if (roomSelect) {
+      const currentSelectedRoom = roomSelect.value;
+      roomSelect.innerHTML = exam.rooms.map(rid => {
+        const r = State.getRoom(rid);
+        return r ? `<option value="${rid}">${r.number}${r.block ? ` — ${r.block}` : ''}</option>` : '';
+      }).join('');
+      if (exam.rooms.includes(currentSelectedRoom)) {
+        roomSelect.value = currentSelectedRoom;
+      }
+    }
+
+    // Generate 3D Room Legend
+    const legend3D = document.getElementById('seating-3d-legend');
+    if (legend3D) {
+      legend3D.innerHTML = `
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2)"></div>Empty</div>
+        ${exam.courses.map(c => `<div class="legend-item">
+          <div class="legend-dot" style="background:${getCourseBg(c, 0.7)};border:1px solid ${getCourseVar(c)}"></div>${c}
+        </div>`).join('')}
+      `;
+    }
+
+    // Refresh 3D Room if active
+    const is3dActive = document.getElementById('tab-view-3d') && document.getElementById('tab-view-3d').classList.contains('active');
+    if (is3dActive) {
+      this.render3DRoom();
+    }
+  },
+
+  render3DRoom() {
+    const examId = document.getElementById('seating-exam-select').value;
+    const roomSelect = document.getElementById('seating-3d-room-select');
+    if (!examId || !roomSelect) return;
+
+    const roomId = roomSelect.value;
+    if (!roomId) return;
+
+    const arr = State.arrangements[examId];
+    if (!arr || !arr.arrangement || !arr.arrangement[roomId]) return;
+
+    const seatData = arr.arrangement[roomId];
+    
+    const detailCard = document.getElementById('seating-3d-detail-card');
+    if (detailCard) detailCard.classList.add('hidden');
+
+    ThreeManager.initRoomViewer('seating-3d-canvas-container', examId, roomId, seatData);
+  },
+
+  render3DTiltPreview(examId) {
+    const exam = State.getExam(examId);
+    const arr = State.arrangements[examId];
+    if (!exam || !arr) return;
+
+    // Create container if missing
+    let wrap = document.getElementById('seating-3d-tilt-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'seating-3d-tilt-wrap';
+      wrap.style.marginBottom = '24px';
+      wrap.innerHTML = `
+        <div class="visual-guide-card" style="padding:18px 18px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <div class="visual-guide-title" style="font-size:14px;margin-bottom:4px">🧊 3D Tilt Seating Preview</div>
+              <div style="font-size:12px;color:var(--text-secondary)">Auto-updates after arrangement generation</div>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted)">Tip: move mouse over the preview</div>
+          </div>
+          <div id="seating-3d-tilt-stage" class="seating-3d-stage hidden"></div>
+        </div>
+      `;
+      const out = document.getElementById('seating-output');
+      if (out) out.insertBefore(wrap, out.firstChild);
+    }
+
+    const stage = document.getElementById('seating-3d-tilt-stage');
+    const firstRoomId = exam.rooms && exam.rooms.length ? exam.rooms[0] : null;
+    if (!firstRoomId || !arr.arrangement || !arr.arrangement[firstRoomId]) {
+      stage.classList.add('hidden');
+      stage.innerHTML = '';
+      return;
+    }
+
+    const room = State.getRoom(firstRoomId);
+    const seats = arr.arrangement[firstRoomId];
+    if (!room || !Array.isArray(seats)) {
+      stage.classList.add('hidden');
+      stage.innerHTML = '';
+      return;
+    }
+
+    // Build lookup
+    const seatMap = new Map(); // row-col -> seat
+    seats.forEach(s => seatMap.set(`${s.row}-${s.col}`, s));
+
+    // Create a compact preview (cap size for performance)
+    const maxRows = Math.min(room.rows, 10);
+    const maxCols = Math.min(room.cols, 10);
+
+    // Compute courses in preview for legend-like coloring
+    const getStudent = (studentId) => State.getStudent(studentId);
+
+    let grid = `<div class="seating-3d-grid" style="grid-template-columns:repeat(${maxCols}, minmax(22px,1fr))">`;
+    for (let r = 0; r < maxRows; r++) {
+      for (let c = 0; c < maxCols; c++) {
+        const seat = seatMap.get(`${r}-${c}`);
+        if (!seat || !seat.studentId) {
+          grid += `<div class="seating-3d-tile empty" title="Empty"></div>`;
+        } else {
+          const st = getStudent(seat.studentId);
+          const bg = st ? getCourseBg(st.course, 0.28) : 'rgba(255,255,255,0.10)';
+          const bd = st ? getCourseBg(st.course, 0.65) : 'rgba(255,255,255,0.25)';
+          const label = st ? `${st.roll}\n${st.name}` : 'Student';
+          grid += `
+            <div class="seating-3d-tile occupied" 
+              style="background:${bg};border-color:${bd}"
+              title="${label.replace(/\n/g,' - ')}">
+              <span class="seating-3d-roll">${seat.seatNo}</span>
+            </div>`;
+        }
+      }
+    }
+    grid += `</div>`;
+
+    stage.classList.remove('hidden');
+    stage.innerHTML = `
+      <div class="seating-3d-chip">Room: <strong>${room.number}${room.block ? ' — ' + room.block : ''}</strong></div>
+      ${grid}
+      <div class="seating-3d-cta">Hover = tilt • Displays top-left ${maxRows}×${maxCols}</div>
+    `;
+
+    // Bind pointer tilt (only once)
+    if (!stage.dataset.tiltBound) {
+      stage.dataset.tiltBound = '1';
+      const tileStage = stage;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      tileStage.addEventListener('mousemove', (e) => {
+        const rect = tileStage.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = (e.clientY - rect.top) / rect.height;
+        const rotY = clamp((x - 0.5) * 14, -10, 10);
+        const rotX = clamp((0.5 - y) * 12, -10, 10);
+        tileStage.style.setProperty('--tilt-x', `${rotX}deg`);
+        tileStage.style.setProperty('--tilt-y', `${rotY}deg`);
+      });
+      tileStage.addEventListener('mouseleave', () => {
+        tileStage.style.setProperty('--tilt-x', `0deg`);
+        tileStage.style.setProperty('--tilt-y', `0deg`);
+      });
+    }
   },
 
   printRoom(roomId, examId) {
@@ -250,6 +408,7 @@ const Seating = {
       Reports.loadReport(examId);
     }, 150);
   },
+
 
   bindEvents() {
     document.getElementById('btn-generate-seating').onclick = () => {
@@ -306,5 +465,67 @@ const Seating = {
         document.getElementById('seating-empty').classList.remove('hidden');
       }
     };
+
+    // 2D / 3D Tab Switchers
+    const tab2d = document.getElementById('tab-view-2d');
+    const tab3d = document.getElementById('tab-view-3d');
+    const view2d = document.getElementById('seating-2d-view');
+    const view3d = document.getElementById('seating-3d-view');
+
+    if (tab2d && tab3d) {
+      tab2d.onclick = () => {
+        tab2d.classList.add('active');
+        tab3d.classList.remove('active');
+        view2d.classList.remove('hidden');
+        view3d.classList.add('hidden');
+        if (ThreeManager.roomViewer) {
+          ThreeManager.roomViewer.destroy();
+          ThreeManager.roomViewer = null;
+        }
+      };
+
+      tab3d.onclick = () => {
+        tab3d.classList.add('active');
+        tab2d.classList.remove('active');
+        view3d.classList.remove('hidden');
+        view2d.classList.add('hidden');
+        this.render3DRoom();
+      };
+    }
+
+    // 3D Overlay Controls
+    const btnTour = document.getElementById('btn-3d-tour');
+    if (btnTour) {
+      btnTour.onclick = () => {
+        if (ThreeManager.roomViewer) {
+          const isPlaying = !ThreeManager.roomViewer.isTouring;
+          ThreeManager.roomViewer.setTourState(isPlaying);
+        }
+      };
+    }
+
+    const btnReset = document.getElementById('btn-3d-reset');
+    if (btnReset) {
+      btnReset.onclick = () => {
+        if (ThreeManager.roomViewer) {
+          ThreeManager.roomViewer.resetCamera();
+        }
+      };
+    }
+
+    const btnCloseDetail = document.getElementById('btn-close-3d-detail');
+    if (btnCloseDetail) {
+      btnCloseDetail.onclick = () => {
+        const card = document.getElementById('seating-3d-detail-card');
+        if (card) card.classList.add('hidden');
+      };
+    }
+
+    const roomSelect3d = document.getElementById('seating-3d-room-select');
+    if (roomSelect3d) {
+      roomSelect3d.onchange = () => {
+        this.render3DRoom();
+      };
+    }
   }
 };

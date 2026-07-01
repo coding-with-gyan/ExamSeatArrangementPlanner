@@ -1,24 +1,29 @@
 /**
- * Firebase Configuration
- * 
- * Firebase project credentials for Exam Seat Planner
- * Project: exam-seat-planner-7d498
+ * Firebase Configuration (compat SDK)
+ *
+ * This project’s `js/auth.js` uses the older compat style:
+ *   firebase.initializeApp(...) and firebase.auth()
+ *
+ * Keep this file in compat format so Google/Email/Anonymous sign-in works.
  */
 
+'use strict';
+
 const firebaseConfig = {
-  apiKey: "AIzaSyC9BOmrwTgoBFwSoxODEQnYsmCGmm9LOpo",
-  authDomain: "exam-seat-planner-7d498.firebaseapp.com",
-  projectId: "exam-seat-planner-7d498",
-  storageBucket: "exam-seat-planner-7d498.firebasestorage.app",
-  messagingSenderId: "336216312933",
-  appId: "1:336216312933:web:85f1e4b7697b8f79b9ca8c",
-  measurementId: "G-M50HLQ0BPF"
+  apiKey: "AIzaSyBe8V7abrIe1ZiLHruL8pAXSIc6GwlYUgk",
+  authDomain: "examseatarrangementplanner.firebaseapp.com",
+  projectId: "examseatarrangementplanner",
+  storageBucket: "examseatarrangementplanner.firebasestorage.app",
+  messagingSenderId: "396321042324",
+  appId: "1:396321042324:web:59d1451ccc0ec461e2e981",
+  measurementId: "G-QM4994WT1E"
 };
 
-// Initialize Firebase
+// Initialize Firebase (global `firebase` is provided by firebase-app-compat.js)
 firebase.initializeApp(firebaseConfig);
 
-// Export for use in other files
+// Optional: export (doesn't affect browser usage)
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { firebase };
+  module.exports = { firebaseConfig };
 }
+

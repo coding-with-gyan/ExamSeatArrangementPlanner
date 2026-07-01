@@ -152,6 +152,10 @@ const Auth = {
       return;
     }
 
+    // Make sure user exists: Email/Password sign-in requires that the account
+    // is created in Firebase Authentication (or via a sign-up flow).
+    // This app only supports signing in (not registering) via the email login form.
+
 
     try {
       // Sign in with Firebase email/password
